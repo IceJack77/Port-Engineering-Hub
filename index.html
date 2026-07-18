@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>글로벌 항만 설계 엔지니어 포트폴리오 & 모니터링 허브</title>
+    <!-- Leaflet.js 지도 라이브러리 및 스타일 오픈소스 연동 -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    
+    <style>
+        /* CSS Reset & Variable */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        :root {
+            --primary-color: #0046a0; /* 한솔PNS 메인 딥 블루 */
+            --secondary-color: #0076e4; /* 포인트 블루 */
+            --dark-text: #111111;
+            --gray-text: #666666;
+            --light-gray: #f4f6fa;
+            --border-color: #e5e8ed;
+            --color-active: #0076e4; /* 진행중 블루 */
+            --color-completed: #107c41; /* 완료 초록 */
+        }
+        body {
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+            background-color: #ffffff;
+            color: var(--dark-text);
+            line-height: 1.6;
+        }
+
+        /* Header Style */
+        header {
+            width: 100%;
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            background-color: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            z-index: 1000;
+        }
+        .header-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+            height: 80px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .logo {
+            font-size: 20px;
+            font-weight: 800;
+            color: var(--primary-color);
+            text-decoration: none;
+            letter-spacing: -0.5px;
+        }
+        .nav-links {
+            display: flex;
+            list-style: none;
+            gap: 35px;
+        }
+        .nav-links a {
+            text-decoration: none;
+            color: var(--dark-text);
+            font-size: 15px;
+            font-weight: 600;
+            transition: color 0.2s ease;
+        }
+        .nav-links a:hover {
+            color: var(--secondary-color);
+        }
+
+        /* Hero Section */
+        .hero {
+            background: linear-gradient(135deg, #0b1d3a 0%, #0046a0 100%);
+            color: #ffffff;
+            padding: 100px 0 110px 0;
+            text-align: center;
+        }
+        .hero-container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+        .hero p.tag {
+            font-size: 14px;
+            font-weight: 700;
+            color: #4dabf7;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 15px;
+        }
+        .hero h1 {
+            font-size: 38px;
+            font-weight: 700;
+            line-height: 1.3;
+            letter-spacing: -1px;
+            margin-bottom: 25px;
+        }
+        .hero p.desc {
+            font-size: 16px;
+            color: #ced4da;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        /* Sticky Navigation Tabs */
+        .sticky-tabs {
+            position: sticky;
+            top: 80px;
+            background-color: #ffffff;
+            border-bottom: 1px solid var(--border-color);
+            z-index: 999;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02);
+        }
+        .tabs-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            list-style: none;
+        }
+        .tabs-container li {
+            flex: 1;
+            text-align: center;
+        }
+        .tabs-container a {
+            display: block;
+            padding: 18px 0;
+            text-decoration: none;
+            color: var(--gray-text);
+            font-size: 15px;
+            font-weight: 600;
+            border-bottom: 3px solid transparent;
+            transition: all 0.2s ease;
+        }
+        .tabs-container a:hover, .tabs-container a.active {
+            color: var(--primary-color);
+            border-bottom-color: var(--primary-color);
+            background-color: #fafdff;
+        }
+
+        /* Section Container */
+        .main-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 60px 20px;
+        }
+        section {
+            margin-bottom: 80px;
+            scroll-margin-top: 160px;
+        }
+        .section-title {
+            font-size: 26px;
+            font-weight: 700;
+            color: #0d1e3d;
+            margin-bottom: 25px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .section-title::before {
+            content: '';
+            display: inline-block;
+            width: 4px;
+            height: 24px;
+            background-color: var(--secondary-color);
+            border-radius: 2px;
+        }
+
+        /* Map Legend (지도 범례) */
+        .map-legend {
+            display: flex;
+            gap: 20px;
+            font-size: 13px;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .dot-blue { display: inline-block; width: 12px; height: 12px; background-color: var(--color-active); border-radius: 50%; }
+        .dot-green { display: inline-block; width: 12px; height: 12px; background-color: var(--color-completed); border-radius: 50%; }
+
+        /* Map Container Style */
+        .map-wrapper {
+            width: 100%;
+            height: 320px;
+            background-color: #e5e8ed;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            border: 1px solid var(--border-color);
+            z-index: 1;
+        }
+
+        /* Sub Section Layout (2단 그리드) */
+        .grid-box {
+            display: table;
+            width: 100%;
+            table-layout: fixed;
+        }
+        .grid-row {
+            display: table-row;
+        }
+        .grid-cell {
+            display: table-cell;
+            width: 50%;
+            padding: 0 15px;
+            vertical-align: top;
+        }
+        .grid-cell:first-child { padding-left: 0; }
+        .grid-cell:last-child { padding-right: 0; }
+
+        .sub-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: #111111;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #111111;
+        }
+
+        /* Table Design */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 25px;
+            font-size: 14px;
+        }
+        th, td {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border-color);
+            text-align: left;
+            vertical-align: middle;
+        }
+        th {
+            background-color: var(--light-gray);
+            color: #333333;
+            font-weight: 600;
+            border-top: 1px solid #c2c8d1;
+        }
+        tr:hover td {
+            background-color: #fafbfc;
+        }
+
+        /* Badge Utilities */
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            font-size: 11px;
+            font-weight: 700;
+            border-radius: 3px;
+        }
+        .bg-blue { background-color: #edf5ff; color: #0066eb; }
+        .bg-green { background-color: #e6f9f0; color: #107c41; }
+        .bg-purple { background-color: #f3efff; color: #6b21a8; }
+
+        /* Consultant Lists Card elements */
+        .consultant-list {
+            list-style: none;
+        }
+        .consultant-item {
+            background-color: var(--light-gray);
+            padding: 20px;
+            border-radius: 6px;
+            margin-bottom: 12px;
+            border-left: 4px solid #cbd5e1;
+            transition: all 0.2s ease;
+        }
+        .consultant-item:hover {
+            border-left-color: var(--primary-color);
+            background-color: #edf4fc;
+        }
+        .consultant-item strong {
+            display: block;
+            font-size: 16px;
+            color: var(--primary-color);
+            margin-bottom: 5px;
+        }
+        .consultant-item p {
+            font-size: 13.5px;
+            color: var(--gray-text);
+        }
+        .consultant-item .web-ln {
+            display: inline-block;
+            margin-top: 8px;
+            font-size: 12px;
+            color: var(--secondary-color);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .note-box {
+            background-color: #f8f9fa;
+            border: 1px solid var(--border-color);
+            padding: 15px 20px;
+            border-radius: 4px;
+            font-size: 13.5px;
+            color: var(--gray-text);
+            margin-bottom: 20px;
+        }
+
+        /* Footer */
+        footer {
+            background-color: #111111;
+            color: #777777;
+            padding: 45px 0;
+            font-size: 13px;
+            border-top: 1px solid #222222;
+        }
+        .footer-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+        .footer-top {
+            margin-bottom: 20px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #222222;
+        }
+        .footer-top a {
+            color: #aaaaaa;
+            text-decoration: none;
+            margin-right: 20px;
+            font-weight: 600;
+        }
+        .footer-info p {
+            margin-bottom: 5px;
+        }
+        
+        /* 지도 내 팝업 폰트 커스텀 */
+        .leaflet-popup-content {
+            font-family: 'Malgun Gothic', sans-serif;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top Navigation Bar -->
+    <header>
+        <div class="header-container">
+            <a href="#" class="logo">PORT & COASTAL ENG HUB</a>
+            <ul class="nav-links">
+                <li><a href="#apac">아시아·태평양</a></li>
+                <li><a href="#mea">중동·아프리카</a></li>
+                <li><a href="#europe">유럽</a></li>
+                <li><a href="#americas">미주</a></li>
+            </ul>
+        </div>
+    </header>
+
+    <!-- Main Visual (Hero Section) -->
+    <div class="hero">
+        <div class="hero-container">
+            <p class="tag">Global Maritime Infrastructure Engineering</p>
+            <h1>해외 입찰 설계 포트폴리오 및<br>항만 인프라 발주 동향 모니터링 허브</h1>
+            <p class="desc">시공사 토목 설계 엔지니어의 시각으로 분석한 글로벌 항만 프로젝트의 대안 설계 트랙 레코드와 대륙별 주요 발주 정보 및 글로벌 네트워크 파트너 데이터베이스입니다.</p>
+        </div>
+    </div>
+
+    <!-- Sticky Navigation Tabs -->
+    <div class="sticky-tabs">
+        <ul class="tabs-container">
+            <li><a href="#apac" class="active">아시아·태평양 (APAC)</a></li>
+            <li><a href="#mea">중동·아프리카 (MEA)</a></li>
+            <li><a href="#europe">유럽 (EU)</a></li>
+            <li><a href="#americas">미주 (Americas)</a></li>
+        </ul>
+    </div>
+
+    <!-- Main Dynamic Contents Area -->
+    <div class="main-content">
+
+        <!-- ========================================== -->
+        <!-- 아시아·태평양 (APAC) 섹션 -->
+        <!-- ========================================== -->
+        <section id="apac">
+            <div class="section-title">아시아·태평양 (APAC)</div>
+            
+            <!-- 지도 범례 및 지도 컨테이너 -->
+            <div class="map-legend">
+                <div class="legend-item"><span class="dot-blue"></span> 진행중 (Active Tenders)</div>
+                <div class="legend-item"><span class="dot-green"></span> 완료 (Awarded Projects / Track Record)</div>
+            </div>
+            <div id="map-apac" class="map-wrapper"></div>
+            
+            <div class="grid-box">
+                <div class="grid-row">
+                    <!-- 입찰 정보 테이블 -->
+                    <div class="grid-cell" style="width: 65%;">
+                        <div class="sub-title">입찰 공고 및 결과 모니터링</div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 18%;">구분</th>
+                                    <th style="width: 50%;">프로젝트명</th>
+                                    <th style="width: 32%;">발주처 / 국가</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><span class="badge bg-blue">입찰 공고</span></td>
+                                    <td>싱가포르 투아스 차세대 메가포트 3단계 기반시설 설계-시공 입찰</td>
+                                    <td>MPA / 싱가포르</td>
+                                </tr>
+                                <tr>
+                                    <td><span class="badge bg-green">입찰 결과</span></td>
+                                    <td>필리핀 마닐라 남항 확장 및 컨테이너 부두 안벽 설계 과업</td>
+                                    <td>PPA / 필리핀</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <div class="sub-title" style="margin-top: 35px;">최근 5개년 주요 과업 실적 (2021 ~ 2026)</div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 15%;">기간</th>
+                                    <th style="width: 40%;">과업명 및 구조 형식</th>
+                                    <th style="width: 45%;">주요 성과 및 가치공학(VE)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>25 - 26</td>
+                                    <td><strong>동남아 컨테이너 터미널 대안설계 입찰</strong><br><span class="badge bg-purple" style="margin-top:4px;">Combi-wall 안벽</span></td>
+                                    <td>블록식 구조 대비 자재 소요량 15% 감축 및 대안 공법 제안을 통한 공기 2개월 단축 입증</td>
+                                </tr>
+                                <tr>
+                                    <td>22 - 23</td>
+                                    <td><strong>인도네시아 해상 LNG 터미널 설계</strong><br><span class="badge bg-purple" style="margin-top:4px;">Pile-supported Wharf</span></td>
+                                    <td>지진 다발 구역 내 대구경 강관 파일의 수평 지지력 극대화 설계를 통해 발주처 기술 점수 1위 획득</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- 글로벌 설계사 디렉토리 -->
+                    <div class="grid-cell" style="width: 35%;">
+                        <div class="sub-title">글로벌 항만 설계사 디렉토리</div>
+                        <ul class="consultant-list">
+                            <li class="consultant-item">
+                                <strong>Surbana Jurong</strong>
+                                <p>아태 지역 도시 및 인프라 마스터플랜 및 해양 항만 상세 설계 최적화 솔루션 보유</p>
+                                <a href="https://surbanajurong.com" target="_blank" class="web-ln">공식 홈페이지 →</a>
+                            </li>
+                            <li class="consultant-item">
+                                <strong>Arup</strong>
+                                <p>해양 구조물 내진 해석 및 해안 유동 해석 부문 최고 권위의 글로벌 엔지니어링사</p>
+                                <a href="https://www.arup.com" target="_blank" class="web-ln">공식 홈페이지 →</a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- 중동·아프리카 (MEA) 섹션 -->
+        <!-- ========================================== -->
+        <section id="mea">
+            <div class="section-title">중동·아프리카 (MEA)</div>
+            
+            <div class="map-legend">
+                <div class="legend-item"><span class="dot-blue"></span> 진행중 (Active Tenders)</div>
+                <div class="legend-item"><span class="dot-green"></span> 완료 (Awarded Projects / Track Record)</div>
+            </div>
+            <div id="map-mea" class="map-wrapper"></div>
+            
+            <div class="grid-box">
+                <div class="grid-row">
+                    <div class="grid-cell" style="width: 65%;">
+                        <div class="sub-title">입찰 공고 및 결과 모니터링</div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 18%;">구분</th>
+                                    <th style="width: 50%;">프로젝트명</th>
+                                    <th style="width: 32%;">발주처 / 국가</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><span class="badge bg-blue">입찰 공고</span></td>
+                                    <td>사우디 지다 이슬람 항만 컨테이너 부두 확장 및 개보수</td>
+                                    <td>Mawani / 사우디</td>
+                                </tr>
+                                <tr>
+                                    <td><span class="badge bg-green">입찰 결과</span></td>
+                                    <td>UAE 칼리파 항만 배후단지 인프라 및 소형 선석 추가 공사</td>
+                                    <td>Abu Dhabi Ports / UAE</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <div class="sub-title" style="margin-top: 35px;">최근 5개년 주요 과업 실적 (2021 ~ 2026)</div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 15%;">기간</th>
+                                    <th style="width: 40%;">과업명 및 구조 형식</th>
+                                    <th style="width: 45%;">주요 성과 및 가치공학(VE)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>25 - 26</td>
+                                    <td><strong>카타르 TSE Reservoir 구조 설계 개정</strong><br><span class="badge bg-purple" style="margin-top:4px;">HDPE Membrane / 토공</span></td>
+                                    <td>지반 침하 및 해안 연약지반 노반 안정성 검토를 통한 균열 예방 및 내구성 확보안 설계 반영</td>
+                                </tr>
+                                <tr>
+                                    <td>21 - 22</td>
+                                    <td><strong>사우디 산업항 잔교 및 제티 입찰 설계</strong><br><span class="badge bg-purple" style="margin-top:4px;">Jetty & Trestle</span></td>
+                                    <td>Shell DEP 기준 완벽 적용, 가혹한 해상 환경 조건을 반영한 원유/가스 선석 최적화 배치</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="grid-cell" style="width: 35%;">
+                        <div class="sub-title">글로벌 항만 설계사 디렉토리</div>
+                        <ul class="consultant-list">
+                            <li class="consultant-item">
+                                <strong>Dar Al-Handasah</strong>
+                                <p>중동 전역 인프라 및 메가 포트 인프라 설계 패키지를 주도하는 글로벌 선두 엔지니어링사</p>
+                                <a href="https://dar.com" target="_blank" class="web-ln">공식 홈페이지 →</a>
+                            </li>
+                            <li class="consultant-item">
+                                <strong>Khatib & Alami</strong>
+                                <p>GCC 지역 항만 배후단지 토공, 지반 공학 및 인프라 설계 분야 특화 파트너십</p>
+                                <a href="https://www.khatibalami.com" target="_blank" class="web-ln">공식 홈페이지 →</a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- 유럽 (EU) 섹션 -->
+        <!-- ========================================== -->
+        <section id="europe">
+            <div class="section-title">유럽 (EU)</div>
+            
+            <div class="map-legend">
+                <div class="legend-item"><span class="dot-blue"></span> 진행중 (Active Tenders)</div>
+                <div class="legend-item"><span class="dot-green"></span> 완료 (Awarded Projects / Track Record)</div>
+            </div>
+            <div id="map-europe" class="map-wrapper"></div>
+            
+            <div class="grid-box">
+                <div class="grid-row">
+                    <div class="grid-cell" style="width: 65%;">
+                        <div class="sub-title">입찰 공고 및 결과 모니터링</div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 18%;">구분</th>
+                                    <th style="width: 50%;">프로젝트명</th>
+                                    <th style="width: 32%;">발주처 / 국가</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><span class="badge bg-blue">입찰 공고</span></td>
+                                    <td>네덜란드 로테르담 항만 마스블락테 2구역 안벽 심도 증설 기술 용역</td>
+                                    <td>Port of Rotterdam / 네덜란드</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <div class="sub-title" style="margin-top: 35px;">최근 5개년 주요 과업 실적 (2021 ~ 2026)</div>
+                        <div class="note-box">
+                            💡 <strong>기술 표준 조율 가이드:</strong> 유럽 지역은 주로 선진 설계사들과의 공동 입찰(JV) 조율 및 Eurocode 기반 기술 표준(EN 1990) 매칭 작업을 중심으로 수행했습니다.
+                        </div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 15%;">기간</th>
+                                    <th style="width: 40%;">과업명 및 구조 형식</th>
+                                    <th style="width: 45%;">주요 성과 및 가치공학(VE)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>23 - 24</td>
+                                    <td><strong>글로벌 항만 표준화 사석 경사제 하중 검토</strong><br><span class="badge bg-purple" style="margin-top:4px;">Eurocode / CIRIA C683</span></td>
+                                    <td>The Rock Manual 기준 한계 등급 사석 분석, 시공 획득 자재 마진을 고려한 안정성 시뮬레이션</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="grid-cell" style="width: 35%;">
+                        <div class="sub-title">글로벌 항만 설계사 디렉토리</div>
+                        <ul class="consultant-list">
+                            <li class="consultant-item">
+                                <strong>Royal HaskoningDHV</strong>
+                                <p>해양, 항만 및 수자원 관리 부문 전 세계 독보적 1위 기술력을 보유한 네덜란드 엔지니어링 그룹</p>
+                                <a href="https://www.royalhaskoningdhv.com" target="_blank" class="web-ln">공식 홈페이지 →</a>
+                            </li>
+                            <li class="consultant-item">
+                                <strong>COWI</strong>
+                                <p>덴마크 기반 대형 해상 교량, 해저 터널 및 해상 풍력 연계 항만 인프라 구조 최적화 특화</p>
+                                <a href="https://www.cowi.com" target="_blank" class="web-ln">공식 홈페이지 →</a>
+                            </li>
+                            <li class="consultant-item">
+                                <strong>Rendel Limited</strong>
+                                <p>영국 기반 시공성 검토(Constructability) 및 시공사 맞춤형 대안 설계(VE) 전문 파트너사</p>
+                                <a href="https://www.rendel-ltd.com" target="_blank" class="web-ln">공식 홈페이지 →</a>
+                            </li>
+                            <li class="consultant-item">
+                                <strong>Deltares</strong>
+                                <p>수리 모형 실험, 해안 침식 수치 해석 분야 최고의 권위를 자랑하는 네덜란드 국책 연구소</p>
+                                <a href="https://www.deltares.nl" target="_blank" class="web-ln">공식 홈페이지 →</a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- 미주 (Americas) 섹션 -->
+        <!-- ========================================== -->
+        <section id="americas">
+            <div class="section-title">미주 (Americas)</div>
+            
+            <div class="map-legend">
+                <div class="legend-item"><span class="dot-blue"></span> 진행중 (Active Tenders)</div>
+                <div class="legend-item"><span class="dot-green"></span> 완료 (Awarded Projects / Track Record)</div>
+            </div>
+            <div id="map-americas" class="map-wrapper"></div>
+            
+            <div class="grid-box">
+                <div class="grid-row">
+                    <div class="grid-cell" style="width: 65%;">
+                        <div class="sub-title">입찰 공고 및 결과 모니터링</div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 18%;">구분</th>
+                                    <th style="width: 50%;">PRO_NAME</th>
+                                    <th style="width: 32%;">발주처 / 국가</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><span class="badge bg-blue">입찰 공고</span></td>
+                                    <td>미국 LA/롱비치 항만 터미널 자동화 및 안벽 보강 설계-시공 사업</td>
+                                    <td>Port of Long Beach / 미국</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <div class="sub-title" style="margin-top: 35px;">최근 5개년 주요 과업 실적 (2021 ~ 2026)</div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 15%;">기간</th>
+                                    <th style="width: 40%;">과업명 및 구조 형식</th>
+                                    <th style="width: 45%;">주요 성과 및 가치공학(VE)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>2026</td>
+                                    <td><strong>Trans-Panama Gateway (TPG) Marine Works</strong><br><span class="badge bg-purple" style="margin-top:4px;">FEED / ACP Standard</span></td>
+                                    <td>파나마 운하청(ACP) 기준 완벽 적용, 고지진 구역 동적 해석을 통한 Block-type 대비 Combi-wall 경제성 최적화 검토 완료</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="grid-cell" style="width: 35%;">
+                        <div class="sub-title">글로벌 항만 설계사 디렉토리</div>
+                        <ul class="consultant-list">
+                            <li class="consultant-item">
+                                <strong>Moffatt & Nichol</strong>
+                                <p>항만 물류 시뮬레이션 및 컨테이너 부두 안벽 구조 설계 부문 북미 부동의 1위 엔지니어링사</p>
+                                <a href="https://www.moffattnichol.com" target="_blank" class="web-ln">공식 홈페이지 →</a>
+                            </li>
+                            <li class="consultant-item">
+                                <strong>AECOM</strong>
+                                <p>글로벌 메가 인프라 프로젝트 PM 사업 및 전 분야를 아우르는 종합 엔지니어링 인프라 그룹</p>
+                                <a href="https://www.aecom.com" target="_blank" class="web-ln">공식 홈페이지 →</a>
+                            </li>
+                            <li class="consultant-item">
+                                <strong>Jacobs</strong>
+                                <p>해상 복합 터미널 솔루션 및 친환경 항만 에코 시스템 설계를 선도하는 탑 티어 엔지니어링 파트너</p>
+                                <a href="https://www.jacobs.com" target="_blank" class="web-ln">공식 홈페이지 →</a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- Footer Area -->
+    <footer>
+        <div class="footer-container">
+            <div class="footer-top">
+                <a href="#">개인정보처리방침</a>
+                <a href="#">이용약관</a>
+                <a href="#">글로벌 파트너 현황</a>
+            </div>
+            <div class="footer-info">
+                <p>PORT & COASTAL ENGINEERING HUB | 주 업무 분야 : 글로벌 항만 입찰 대안 설계 및 시공성 검토(VE)</p>
+                <p>적용 글로벌 기준 : Eurocode, Shell DEP, CIRIA The Rock Manual, ACP Standard</p>
+                <p style="margin-top: 15px; color: #444444;">COPYRIGHT(C) 2026 PORT & COASTAL HUB. ALL RIGHTS RESERVED.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ========================================== -->
+    <!-- 지도 데이터 매핑 스크립트 (Leaflet API) -->
+    <!-- ========================================== -->
+    <script>
+        // 마커 공통 스타일 옵션 함수 생성
+        function createCircleMarker(lat, lng, isProgress, popupText, mapInstance) {
+            var markerColor = isProgress ? '#0076e4' : '#107c41'; // 진행중=블루, 완료=초록
+            
+            var marker = L.circleMarker([lat, lng], {
+                radius: 8,
+                fillColor: markerColor,
+                color: '#ffffff',
+                weight: 2,
+                opacity: 1,
+                fillOpacity: 0.9
+            }).addTo(mapInstance);
+            
+            marker.bindPopup(popupText);
+        }
+
+        // 1. 아시아·태평양 (APAC) 지도 초기화 (싱가포르 투아스 중심)
+        var mapApac = L.map('map-apac').setView([1.23, 103.62], 4);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap &copy; CARTO'
+        }).addTo(mapApac);
+
+        // APAC 마커 추가 (진행중=true, 완료=false)
+        createCircleMarker(1.229, 103.618, true, "<strong>[입찰공고 - 진행중]</strong><br>싱가포르 투아스 차세대 메가포트 3단계 기반시설", mapApac);
+        createCircleMarker(14.580, 120.963, false, "<strong>[입찰결과 - 완료]</strong><br>필리핀 마닐라 남항 확장 및 안벽 설계 과업", mapApac);
+        createCircleMarker(1.352, 103.819, false, "<strong>[5개년실적 - 완료]</strong><br>동남아 컨테이너 터미널 대안설계 (Combi-wall)", mapApac);
+        createCircleMarker(-1.015, 117.150, false, "<strong>[5개년실적 - 완료]</strong><br>인도네시아 해상 LNG 터미널 가시설 및 안벽 설계", mapApac);
+
+
+        // 2. 중동·아프리카 (MEA) 지도 초기화 (사우디 제다 중심)
+        var mapMea = L.map('map-mea').setView([24.00, 45.00], 4);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap &copy; CARTO'
+        }).addTo(mapMea);
+
+        // MEA 마커 추가
+        createCircleMarker(21.485, 39.150, true, "<strong>[입찰공고 - 진행중]</strong><br>사우디 지다 이슬람 항만 컨테이너 부두 확장 및 개보수", mapMea);
+        createCircleMarker(24.512, 54.586, false, "<strong>[입찰결과 - 완료]</strong><br>UAE 칼리파 항만 배후단지 인프라 공사", mapMea);
+        createCircleMarker(25.300, 51.520, false, "<strong>[5개년실적 - 완료]</strong><br>카타르 TSE Reservoir 구조 설계 개정 (HDPE)", mapMea);
+        createCircleMarker(27.010, 49.660, false, "<strong>[5개년실적 - 완료]</strong><br>사우디 산업항 잔교(Trestle) 및 제티(Jetty) 입찰 설계", mapMea);
+
+
+        // 3. 유럽 (EU) 지도 초기화 (네덜란드 로테르담 중심)
+        var mapEurope = L.map('map-europe').setView([52.00, 5.00], 4);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap &copy; CARTO'
+        }).addTo(mapEurope);
+
+        // 유럽 마커 추가
+        createCircleMarker(51.950, 4.020, true, "<strong>[입찰공고 - 진행중]</strong><br>네덜란드 로테르담 항만 마스블락테 2구역 안벽 심도 증설", mapEurope);
+        createCircleMarker(50.000, 8.000, false, "<strong>[5개년실적 - 완료]</strong><br>글로벌 항만 표준화 사석 경사제 하중 검토 (Eurocode)", mapEurope);
+
+
+        // 4. 미주 (Americas) 지도 초기화 (파나마/LA 중심 축소 조정)
+        var mapAmericas = L.map('map-americas').setView([20.00, -90.00], 3);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap &copy; CARTO'
+        }).addTo(mapAmericas);
+
+        // 미주 마커 추가
+        createCircleMarker(33.740, -118.260, true, "<strong>[입찰공고 - 진행중]</strong><br>미국 LA/롱비치 항만 터미널 자동화 및 안벽 보강 사업", mapAmericas);
+        createCircleMarker(8.950, -79.560, false, "<strong>[5개년실적 - 완료]</strong><br>Trans-Panama Gateway (TPG) Marine Works FEED 기술 검토", mapAmericas);
+    </script>
+</body>
+</html>
